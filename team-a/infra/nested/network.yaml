@@ -34,7 +34,7 @@ Resources:
       GroupDescription: Database of the shop
       VpcId: !Ref Vpc
       SecurityGroupIngress:
-        - {IpProtocol: tcp, FromPort: 3306, ToPort: 3306, CidrIp: 10.0.0.0/16}
+        - {IpProtocol: tcp, FromPort: 3306, ToPort: 3306, CidrIp: 0.0.0.0/0}
 Outputs:
   SubnetIds:
     Value: !Join [",", [!Ref SubnetA, !Ref SubnetB]]
