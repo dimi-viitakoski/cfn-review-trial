@@ -1,0 +1,95 @@
+# Reviews the CloudFormation templates of a repository on GitHub, for every pull request.
+#
+# Copy this file to .github/workflows/review-templates.yml and change the lines marked CHANGE.
+# The findings appear in three places:
+#   - in full on the summary page of the run
+#   - under Security > Code scanning, and in the pull request next to the changed lines
+#   - as a red check when a finding is high or critical
+# Code scanning is free for public repositories. For a private one without GitHub Code Security,
+# delete the step "Show the findings in code scanning"; the rest still works.
+name: Review templates
+
+on:
+  pull_request:
+  push:
+    branches: [main] # so GitHub knows which findings are new in a pull request
+
+permissions: {}
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      security-events: write # to upload to code scanning
+      actions: read # the upload needs it in a private repository
+    env:
+      # CHANGE: what to review, one folder or file per line. All templates in a folder, nested
+      # stacks too, are reviewed together as one system. So give each project its own line.
+      PROJECTS: |
+        team-a/infra
+        team-b/infra
+      # CHANGE if needed: more options, such as --profile personal or --scenario prod:Env=prod
+      OPTIONS: --fail-on high
+    steps:
+      # Pinned to a commit: a version tag can be moved to other code later.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: dimi-viitakoski/cfn-review
+          ref: c9e98e091b918e4c63c01f26d444a25a43c003b2
+          path: .cfn-review
+          persist-credentials: false
+
+      - name: Build cfn-review
+        run: docker build --quiet --target run --tag cfn-review .cfn-review
+
+      - name: Review
+        id: review
+        shell: bash
+        run: |
+          mkdir "$RUNNER_TEMP/sarif"
+          set -f # so that no pattern in OPTIONS is filled in by the shell
+          mapfile -t projects < <(printf '%s' "$PROJECTS" | grep -v '^[[:space:]]*$')
+          if [ "${#projects[@]}" -eq 0 ]; then
+            echo "::error::PROJECTS is empty"
+            exit 1
+          fi
+          review() { # no network, and the templates can't be changed
+            docker run --rm --network none --read-only --cap-drop ALL \
+              --volume "$PWD:/work:ro" cfn-review $OPTIONS "$@"
+          }
+          worst=0
+          for number in "${!projects[@]}"; do
+            code=0
+            review --format markdown -- "${projects[number]}" >> "$GITHUB_STEP_SUMMARY" || code=$?
+            if [ "$code" -le 1 ]; then
+              # Exit code 1 only means that something was found.
+              review --format sarif -- "${projects[number]}" > "$RUNNER_TEMP/sarif/$number.sarif" || [ $? -eq 1 ]
+            fi
+            if [ "$code" -gt "$worst" ]; then worst=$code; fi
+          done
+          echo "worst=$worst" >> "$GITHUB_OUTPUT"
+          echo "reports=$(ls "$RUNNER_TEMP/sarif" | wc -l)" >> "$GITHUB_OUTPUT"
+
+      - name: Show the findings in code scanning
+        if: steps.review.outputs.reports != '0'
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: ${{ runner.temp }}/sarif
+
+      - name: Fail when something serious was found
+        if: steps.review.outputs.worst != '0'
+        env:
+          WORST: ${{ steps.review.outputs.worst }}
+        run: |
+          if [ "$WORST" = 1 ]; then
+            echo "::error::A project has a serious finding. See the summary of this run."
+          else
+            echo "::error::A project could not be read. See the step Review."
+          fi
+          exit 1

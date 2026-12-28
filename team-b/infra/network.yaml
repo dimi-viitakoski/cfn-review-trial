@@ -1,0 +1,36 @@
+Description: The network that the other stacks use
+Resources:
+  Vpc:
+    Type: AWS::EC2::VPC
+    Properties: {CidrBlock: 10.0.0.0/16}
+  DataA:
+    Type: AWS::EC2::Subnet
+    Properties: {VpcId: !Ref Vpc, CidrBlock: 10.0.1.0/24, AvailabilityZone: !Select [0, !GetAZs ""]}
+  DataB:
+    Type: AWS::EC2::Subnet
+    Properties: {VpcId: !Ref Vpc, CidrBlock: 10.0.2.0/24, AvailabilityZone: !Select [1, !GetAZs ""]}
+  AppGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: The function
+      VpcId: !Ref Vpc
+      SecurityGroupEgress:
+        - {IpProtocol: tcp, FromPort: 3306, ToPort: 3306, CidrIp: 10.0.0.0/16}
+  # Looks harmless here: nothing in this file says what uses the group.
+  DataGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: The database
+      VpcId: !Ref Vpc
+      SecurityGroupIngress:
+        - {IpProtocol: tcp, FromPort: 5432, ToPort: 5432, SourceSecurityGroupId: !Ref AppGroup}
+Outputs:
+  DataSubnets:
+    Value: !Join [",", [!Ref DataA, !Ref DataB]]
+    Export: {Name: !Sub "${AWS::StackName}-DataSubnets"}
+  AppGroup:
+    Value: !Ref AppGroup
+    Export: {Name: !Sub "${AWS::StackName}-AppGroup"}
+  DataGroup:
+    Value: !Ref DataGroup
+    Export: {Name: !Sub "${AWS::StackName}-DataGroup"}

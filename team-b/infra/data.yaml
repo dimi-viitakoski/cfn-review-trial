@@ -1,0 +1,28 @@
+Description: The database
+Parameters:
+  Network: {Type: String, Default: shop-network}
+Resources:
+  Places:
+    Type: AWS::RDS::DBSubnetGroup
+    Properties:
+      DBSubnetGroupDescription: Two zones
+      SubnetIds: !Split [",", {"Fn::ImportValue": !Sub "${Network}-DataSubnets"}]
+  Database:
+    Type: AWS::RDS::DBInstance
+    DeletionPolicy: Snapshot
+    UpdateReplacePolicy: Snapshot
+    Properties:
+      Engine: mysql
+      DBInstanceClass: db.t4g.micro
+      AllocatedStorage: "20"
+      StorageEncrypted: true
+      MultiAZ: true
+      BackupRetentionPeriod: 7
+      MasterUsername: example
+      ManageMasterUserPassword: true
+      DBSubnetGroupName: !Ref Places
+      VPCSecurityGroups:
+        - Fn::ImportValue: !Sub "${Network}-DataGroup"
+Outputs:
+  Address:
+    Value: !GetAtt Database.Endpoint.Address

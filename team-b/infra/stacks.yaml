@@ -1,0 +1,10 @@
+# docker compose run --rm review --stacks examples/stacks/stacks.yaml
+stacks:
+  shop-network:              # the name of the stack in AWS: its exports contain it
+    template: network.yaml
+  shop-data:
+    template: data.yaml
+  shop-app:
+    template: app.yaml
+    connect:                 # what you would type in by hand when you deploy
+      DatabaseAddress: shop-data.Address

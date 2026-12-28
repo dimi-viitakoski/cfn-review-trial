@@ -1,0 +1,23 @@
+# An example project with mistakes in it: two nested stacks, and this template that makes them.
+# Each file looks fine alone. Together they put a database where the internet can reach it.
+#
+#   ./cfn-review examples/shop
+AWSTemplateFormatVersion: "2010-09-09"
+Description: A small shop
+Parameters:
+  Templates:
+    Type: String
+    Default: https://example-bucket.s3.eu-north-1.amazonaws.com/shop
+    Description: Where the nested templates are uploaded
+Resources:
+  Network:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: !Sub ${Templates}/nested/network.yaml
+  Data:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: !Sub ${Templates}/nested/data.yaml
+      Parameters:
+        SubnetIds: !GetAtt Network.Outputs.SubnetIds
+        GroupId: !GetAtt Network.Outputs.DatabaseGroupId

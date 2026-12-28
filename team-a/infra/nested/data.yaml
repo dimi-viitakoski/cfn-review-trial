@@ -1,0 +1,25 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: The database of the shop
+Parameters:
+  SubnetIds: {Type: "List<AWS::EC2::Subnet::Id>"}
+  GroupId: {Type: "AWS::EC2::SecurityGroup::Id"}
+Resources:
+  Subnets:
+    Type: AWS::RDS::DBSubnetGroup
+    Properties:
+      DBSubnetGroupDescription: Where the database lives
+      SubnetIds: !Ref SubnetIds
+  Database:
+    Type: AWS::RDS::DBInstance
+    DeletionPolicy: Snapshot
+    UpdateReplacePolicy: Snapshot
+    Properties:
+      Engine: mysql
+      DBInstanceClass: db.t4g.micro
+      AllocatedStorage: "20"
+      StorageType: gp3
+      StorageEncrypted: true
+      MasterUsername: shop
+      ManageMasterUserPassword: true
+      DBSubnetGroupName: !Ref Subnets
+      VPCSecurityGroups: [!Ref GroupId]
