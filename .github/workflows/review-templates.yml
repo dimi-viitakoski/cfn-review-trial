@@ -4,7 +4,7 @@
 # The findings appear in three places:
 #   - in full on the summary page of the run
 #   - under Security > Code scanning, and in the pull request next to the changed lines
-#   - as a red check when a finding is high or critical
+#   - as a red check in the pull request when a finding is high or critical
 # Code scanning is free for public repositories. For a private one without GitHub Code Security,
 # delete the step "Show the findings in code scanning"; the rest still works.
 name: Review templates
@@ -41,7 +41,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: dimi-viitakoski/cfn-review
-          ref: b56738ba99158187edaeb44b15b3e3612f773976
+          ref: ebd89f807764f171a3598e1a895a8b0df61a0203
           path: .cfn-review
           persist-credentials: false
 
@@ -82,8 +82,12 @@ jobs:
         with:
           sarif_file: ${{ runner.temp }}/sarif
 
+      # A finding fails only a pull request: a red run on main would look like a broken scan to code
+      # scanning. A project that could not be read fails everywhere.
       - name: Fail when something serious was found
-        if: steps.review.outputs.worst != '0'
+        if: >-
+          steps.review.outputs.worst != '0' &&
+          (github.event_name == 'pull_request' || steps.review.outputs.worst != '1')
         env:
           WORST: ${{ steps.review.outputs.worst }}
         run: |
